@@ -1,0 +1,126 @@
+import '../models/expense.dart';
+
+// Remove this file and its seeding call when sample data is no longer needed.
+const sampleBudget = 15000.0;
+
+final sampleExpenses = [
+  Expense(
+    id: 1,
+    amount: 285,
+    category: 'Food',
+    date: DateTime(2026, 12, 4),
+    note: 'Lunch at cafeteria',
+  ),
+  Expense(
+    id: 2,
+    amount: 1800,
+    category: 'Food',
+    date: DateTime(2026, 12, 1),
+    note: 'Groceries',
+  ),
+  Expense(
+    id: 3,
+    amount: 900,
+    category: 'Food',
+    date: DateTime(2026, 12, 2),
+    note: 'Dinner with friends',
+  ),
+  Expense(
+    id: 4,
+    amount: 165,
+    category: 'Food',
+    date: DateTime(2026, 12, 3),
+    note: 'Milk tea',
+  ),
+  Expense(
+    id: 5,
+    amount: 1100,
+    category: 'Food',
+    date: DateTime(2026, 12, 5),
+    note: 'Snacks and drinks',
+  ),
+  Expense(
+    id: 6,
+    amount: 120,
+    category: 'Transport',
+    date: DateTime(2026, 12, 3),
+    note: 'Jeepney and bus',
+  ),
+  Expense(
+    id: 7,
+    amount: 380,
+    category: 'Transport',
+    date: DateTime(2026, 12, 2),
+    note: 'Grab ride',
+  ),
+  Expense(
+    id: 8,
+    amount: 1200,
+    category: 'Transport',
+    date: DateTime(2026, 12, 1),
+    note: 'Weekly commute',
+  ),
+  Expense(
+    id: 9,
+    amount: 80,
+    category: 'Transport',
+    date: DateTime(2026, 12, 4),
+    note: 'Tricycle',
+  ),
+  Expense(
+    id: 10,
+    amount: 500,
+    category: 'Transport',
+    date: DateTime(2026, 12, 5),
+    note: 'Grab to the mall',
+  ),
+  Expense(
+    id: 11,
+    amount: 450,
+    category: 'School',
+    date: DateTime(2026, 12, 2),
+    note: 'Printing and supplies',
+  ),
+  Expense(
+    id: 12,
+    amount: 1500,
+    category: 'School',
+    date: DateTime(2026, 12, 1),
+    note: 'Textbook',
+  ),
+  Expense(
+    id: 13,
+    amount: 860,
+    category: 'School',
+    date: DateTime(2026, 12, 4),
+    note: 'Project materials',
+  ),
+  Expense(
+    id: 14,
+    amount: 350,
+    category: 'School',
+    date: DateTime(2026, 12, 3),
+    note: 'Lab fee',
+  ),
+  Expense(
+    id: 15,
+    amount: 350,
+    category: 'Load',
+    date: DateTime(2026, 12, 1),
+    note: 'Mobile load',
+  ),
+  Expense(
+    id: 16,
+    amount: 500,
+    category: 'Load',
+    date: DateTime(2026, 12, 3),
+    note: 'Data promo',
+  ),
+  Expense(
+    id: 17,
+    amount: 700,
+    category: 'Load',
+    date: DateTime(2026, 12, 5),
+    note: 'Home WiFi load',
+  ),
+];
