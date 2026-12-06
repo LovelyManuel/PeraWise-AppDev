@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/expense_provider.dart';
+import '../utils/app_strings.dart';
 
 class BudgetScreen extends StatefulWidget {
   const BudgetScreen({super.key});
@@ -37,6 +38,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
   Future<void> _saveBudget() async {
     if (!_formKey.currentState!.validate()) return;
     final provider = context.read<ExpenseProvider>();
+    final strings = AppStrings(provider.language);
     final messenger = ScaffoldMessenger.of(context);
     try {
       await provider.setBudget(double.parse(_budgetController.text));
@@ -44,7 +46,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
       Navigator.pop(context);
     } catch (_) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Could not save the budget.')),
+        SnackBar(content: Text(strings.text('budget.saveError'))),
       );
     }
   }
@@ -52,13 +54,18 @@ class _BudgetScreenState extends State<BudgetScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ExpenseProvider>();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final money = NumberFormat.currency(symbol: '₱', decimalDigits: 2);
+    final strings = AppStrings(provider.language);
+    final money = NumberFormat.currency(
+      locale: provider.language.locale.toString(),
+      symbol: '₱',
+      decimalDigits: 2,
+    );
     final currentBudget = provider.budget > 0 ? provider.budget : 15000.0;
     final spent = provider.monthlyTotal;
+    final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Monthly Budget')),
+      appBar: AppBar(title: Text(strings.text('budget.title'))),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
@@ -68,40 +75,37 @@ class _BudgetScreenState extends State<BudgetScreen> {
               key: _formKey,
               child: ListView(
                 children: [
-                  const Text(
-                    'Plan for this month',
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+                  Text(
+                    strings.text('budget.plan'),
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   Card(
-                    color: isDark
-                        ? const Color(0xFF1B4A2B)
-                        : const Color(0xFF1E5631),
+                    color: colors.primary,
                     child: Padding(
                       padding: const EdgeInsets.all(20),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Current budget',
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.onSecondary,
-                            ),
+                            strings.text('budget.current'),
+                            style: const TextStyle(color: Color(0xFFEAF3EC)),
                           ),
                           Text(
                             money.format(currentBudget),
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.onSecondary,
+                            style: const TextStyle(
+                              color: Colors.white,
                               fontSize: 32,
                               fontWeight: FontWeight.w900,
                             ),
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'Spent: ${money.format(spent)}',
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.onSecondary,
-                            ),
+                            '${strings.text('home.spent')}: ${money.format(spent)}',
+                            style: const TextStyle(color: Colors.white),
                           ),
                         ],
                       ),
@@ -114,21 +118,23 @@ class _BudgetScreenState extends State<BudgetScreen> {
                       decimal: true,
                     ),
                     decoration: InputDecoration(
-                      labelText: 'Monthly budget (₱)',
+                      labelText: strings.text('budget.monthlyAmount'),
                       hintText: '15000',
                       prefixIcon: Icon(
                         Icons.account_balance_wallet_outlined,
-                        color: Theme.of(context).colorScheme.primary,
+                        color: colors.primary,
                       ),
                     ),
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
-                        return 'Please enter a budget';
+                        return strings.text('budget.enter');
                       }
                       final amount = double.tryParse(value);
-                      if (amount == null) return 'Enter a valid number';
+                      if (amount == null) {
+                        return strings.text('form.amountInvalid');
+                      }
                       if (amount <= 0) {
-                        return 'Budget must be greater than 0';
+                        return strings.text('budget.positive');
                       }
                       return null;
                     },
@@ -137,18 +143,16 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   FilledButton(
                     style: FilledButton.styleFrom(
                       backgroundColor: const Color(0xFFE86A17),
-                      foregroundColor: Theme.of(context)
-                          .colorScheme
-                          .onSecondary,
+                      foregroundColor: Colors.white,
                       minimumSize: const Size.fromHeight(54),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
                     onPressed: _saveBudget,
-                    child: const Text(
-                      'Save Budget',
-                      style: TextStyle(fontWeight: FontWeight.w800),
+                    child: Text(
+                      strings.text('budget.save'),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
                 ],

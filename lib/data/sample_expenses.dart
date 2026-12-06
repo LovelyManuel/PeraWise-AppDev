@@ -1,9 +1,7 @@
 import '../models/expense.dart';
 
-// Remove this file and its seeding call when sample data is no longer needed.
-const sampleBudget = 15000.0;
-
-final sampleExpenses = [
+// Temporary December 2026 sample data; delete this file when no longer needed.
+final List<Expense> sampleExpenses = List.unmodifiable([
   Expense(
     id: 1,
     amount: 285,
@@ -123,4 +121,4 @@ final sampleExpenses = [
     date: DateTime(2026, 12, 5),
     note: 'Home WiFi load',
   ),
-];
+]);

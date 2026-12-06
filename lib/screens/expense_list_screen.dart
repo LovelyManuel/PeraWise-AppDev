@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../models/expense.dart';
 import '../providers/expense_provider.dart';
+import '../utils/app_strings.dart';
 import 'add_expense_screen.dart';
 
 class ExpenseListScreen extends StatelessWidget {
@@ -17,20 +19,25 @@ class ExpenseListScreen extends StatelessWidget {
     'Other',
   ];
 
-  Future<bool> _confirmDelete(BuildContext context) async {
+  Future<bool> _confirmDelete(BuildContext context, Expense expense) async {
+    final strings = AppStrings(context.read<ExpenseProvider>().language);
     final result = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete expense?'),
-        content: const Text('This cannot be undone.'),
+        title: Text(strings.text('list.deleteTitle')),
+        content: Text(
+          expense.note.isEmpty
+              ? strings.category(expense.category)
+              : expense.note,
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(strings.text('common.cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
+            child: Text(strings.text('common.delete')),
           ),
         ],
       ),
@@ -38,13 +45,62 @@ class ExpenseListScreen extends StatelessWidget {
     return result ?? false;
   }
 
+  Future<void> _confirmAndDelete(BuildContext context, Expense expense) async {
+    final confirmed = await _confirmDelete(context, expense);
+    if (!confirmed || !context.mounted) return;
+    await _deleteWithUndo(context, expense);
+  }
+
+  Future<void> _deleteWithUndo(BuildContext context, Expense expense) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final strings = AppStrings(context.read<ExpenseProvider>().language);
+    try {
+      await context.read<ExpenseProvider>().deleteExpense(expense.id!);
+      if (!context.mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(strings.text('list.deleted')),
+          action: SnackBarAction(
+            label: strings.text('list.undo'),
+            onPressed: () async {
+              if (!context.mounted) return;
+              try {
+                await context.read<ExpenseProvider>().restoreExpense(expense);
+              } catch (error) {
+                if (!context.mounted) return;
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      strings.text('list.restoreError', {'error': '$error'}),
+                    ),
+                  ),
+                );
+              }
+            },
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(strings.text('list.deleteError', {'error': '$error'})),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ExpenseProvider>();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final money = NumberFormat.currency(symbol: '₱', decimalDigits: 2);
+    final strings = AppStrings(provider.language);
+    final colors = Theme.of(context).colorScheme;
+    final money = NumberFormat.currency(
+      locale: provider.language.locale.toString(),
+      symbol: '₱',
+      decimalDigits: 2,
+    );
     final expenses = provider.expenses;
-
     final filtered = provider.filterCategory == 'All'
         ? expenses
         : expenses
@@ -52,16 +108,19 @@ class ExpenseListScreen extends StatelessWidget {
               .toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Expenses')),
+      appBar: AppBar(title: Text(strings.text('list.title'))),
       body: Column(
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 10, 20, 8),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                'All expenses',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+                strings.text('list.heading'),
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
             ),
           ),
@@ -75,18 +134,12 @@ class ExpenseListScreen extends StatelessWidget {
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
-                    label: Text(filter),
+                    label: Text(strings.category(filter)),
                     selected: selected,
-                    selectedColor: isDark
-                        ? const Color(0xFF72A67E)
-                        : const Color(0xFF1E5631),
-                    backgroundColor: isDark
-                        ? const Color(0xFF303830)
-                        : const Color(0xFFEAF3EC),
+                    selectedColor: colors.primary,
+                    backgroundColor: colors.surfaceContainerHighest,
                     labelStyle: TextStyle(
-                      color: selected
-                          ? (isDark ? const Color(0xFF102318) : Colors.white)
-                          : Theme.of(context).colorScheme.onSurface,
+                      color: selected ? colors.onPrimary : colors.onSurface,
                       fontWeight: FontWeight.w700,
                     ),
                     side: BorderSide.none,
@@ -108,30 +161,21 @@ class ExpenseListScreen extends StatelessWidget {
                       children: [
                         CircleAvatar(
                           radius: 36,
-                          backgroundColor: isDark
-                              ? const Color(0xFF2A3B2D)
-                              : const Color(0xFFEAF3EC),
+                          backgroundColor: colors.surfaceContainerHighest,
                           child: Icon(
                             Icons.receipt_long_outlined,
                             size: 34,
-                            color: isDark
-                                ? const Color(0xFF72A67E)
-                                : const Color(0xFF1E5631),
+                            color: colors.primary,
                           ),
                         ),
-                        SizedBox(height: 16),
+                        const SizedBox(height: 16),
                         Text(
-                          'No expenses in this category',
-                          style: TextStyle(fontWeight: FontWeight.w800),
+                          strings.text('list.emptyTitle'),
+                          style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
-                        SizedBox(height: 6),
                         Text(
-                          'Try another filter or add a new expense.',
-                          style: TextStyle(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
-                          ),
+                          strings.text('list.emptyHint'),
+                          style: TextStyle(color: colors.onSurfaceVariant),
                         ),
                       ],
                     ),
@@ -141,6 +185,72 @@ class ExpenseListScreen extends StatelessWidget {
                     itemCount: filtered.length,
                     itemBuilder: (context, index) {
                       final expense = filtered[index];
+                      final tile = Card(
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: colors.surfaceContainerHighest,
+                            foregroundColor: colors.primary,
+                            child: const Icon(
+                              Icons.receipt_long_outlined,
+                              size: 20,
+                            ),
+                          ),
+                          title: Text(
+                            expense.note.isEmpty
+                                ? expense.category
+                                : expense.note,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: Text(
+                            '${strings.category(expense.category)} • ${DateFormat.MMMd(provider.language.locale.toString()).format(expense.date)}',
+                            style: TextStyle(color: colors.onSurfaceVariant),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 100,
+                                ),
+                                child: Text(
+                                  money.format(expense.amount),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: strings.text('common.edit'),
+                                onPressed: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        AddExpenseScreen(expense: expense),
+                                  ),
+                                ),
+                                icon: Icon(
+                                  Icons.edit_outlined,
+                                  size: 20,
+                                  color: colors.primary,
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: strings.text('common.delete'),
+                                onPressed: () =>
+                                    _confirmAndDelete(context, expense),
+                                icon: Icon(
+                                  Icons.delete_outline,
+                                  size: 20,
+                                  color: colors.error,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 8),
                         child: Dismissible(
@@ -150,75 +260,18 @@ class ExpenseListScreen extends StatelessWidget {
                             alignment: Alignment.centerRight,
                             padding: const EdgeInsets.only(right: 20),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFE86A17),
+                              color: colors.secondary,
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: Icon(
                               Icons.delete,
-                              color: Theme.of(context).colorScheme.onSecondary,
+                              color: colors.onSecondary,
                             ),
                           ),
-                          confirmDismiss: (_) => _confirmDelete(context),
-                          onDismissed: (_) async {
-                            await context.read<ExpenseProvider>().deleteExpense(
-                              expense.id!,
-                            );
-                          },
-                          child: Card(
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor: isDark
-                                    ? const Color(0xFF2A3B2D)
-                                    : const Color(0xFFEAF3EC),
-                                foregroundColor: isDark
-                                    ? const Color(0xFF72A67E)
-                                    : const Color(0xFF1E5631),
-                                child: Icon(
-                                  Icons.receipt_long_outlined,
-                                  size: 20,
-                                ),
-                              ),
-                              title: Text(
-                                expense.note.isEmpty
-                                    ? expense.category
-                                    : expense.note,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              subtitle: Text(
-                                '${expense.category} • ${DateFormat.MMMd().format(expense.date)}',
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    money.format(expense.amount),
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  IconButton(
-                                    tooltip: 'Edit',
-                                    onPressed: () => Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) =>
-                                            AddExpenseScreen(expense: expense),
-                                      ),
-                                    ),
-                                    icon: Icon(
-                                      Icons.edit_outlined,
-                                      size: 20,
-                                      color: isDark
-                                          ? const Color(0xFF72A67E)
-                                          : const Color(0xFF1E5631),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
+                          confirmDismiss: (_) =>
+                              _confirmDelete(context, expense),
+                          onDismissed: (_) => _deleteWithUndo(context, expense),
+                          child: tile,
                         ),
                       );
                     },

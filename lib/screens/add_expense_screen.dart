@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../models/expense.dart';
 import '../providers/expense_provider.dart';
+import '../utils/app_strings.dart';
 
 class AddExpenseScreen extends StatefulWidget {
   final Expense? expense; // null = adding, not null = editing
@@ -43,8 +44,10 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   }
 
   Future<void> _pickDate() async {
+    final provider = context.read<ExpenseProvider>();
     final picked = await showDatePicker(
       context: context,
+      locale: provider.language.locale,
       initialDate: _date,
       firstDate: DateTime(2020),
       lastDate: DateTime.now(),
@@ -68,6 +71,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     );
 
     final provider = context.read<ExpenseProvider>();
+    final strings = AppStrings(provider.language);
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
 
@@ -80,7 +84,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       navigator.pop();
     } catch (e) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Could not save the expense.')),
+        SnackBar(content: Text(strings.text('form.saveError'))),
       );
     }
   }
@@ -88,10 +92,15 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   @override
   Widget build(BuildContext context) {
     final isEditing = widget.expense != null;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = Theme.of(context).colorScheme;
+    final strings = AppStrings(context.watch<ExpenseProvider>().language);
 
     return Scaffold(
-      appBar: AppBar(title: Text(isEditing ? 'Edit Expense' : 'Add Expense')),
+      appBar: AppBar(
+        title: Text(
+          strings.text(isEditing ? 'form.editTitle' : 'form.addTitle'),
+        ),
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
@@ -107,9 +116,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Expense details',
-                            style: TextStyle(
+                          Text(
+                            strings.text('form.details'),
+                            style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
                             ),
@@ -120,21 +129,21 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
-                            decoration: const InputDecoration(
-                              labelText: 'Amount (₱)',
+                            decoration: InputDecoration(
+                              labelText: strings.text('form.amount'),
                               hintText: '0.00',
                               prefixIcon: Icon(Icons.payments_outlined),
                             ),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
-                                return 'Please enter an amount';
+                                return strings.text('form.amountRequired');
                               }
                               final amount = double.tryParse(value);
                               if (amount == null) {
-                                return 'Enter a valid number';
+                                return strings.text('form.amountInvalid');
                               }
                               if (amount <= 0) {
-                                return 'Amount must be greater than 0';
+                                return strings.text('form.amountPositive');
                               }
                               return null;
                             },
@@ -143,16 +152,18 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                           TextFormField(
                             controller: _noteController,
                             maxLength: 100,
-                            decoration: const InputDecoration(
-                              labelText: 'Title / Note',
-                              hintText: 'e.g. Lunch at cafeteria',
+                            decoration: InputDecoration(
+                              labelText: strings.text('form.note'),
+                              hintText: strings.text('form.noteHint'),
                               prefixIcon: Icon(Icons.edit_outlined),
                             ),
                           ),
                           const SizedBox(height: 16),
-                          const Text(
-                            'Category',
-                            style: TextStyle(fontWeight: FontWeight.w700),
+                          Text(
+                            strings.text('form.category'),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                           const SizedBox(height: 8),
                           Wrap(
@@ -161,20 +172,14 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                             children: _categories.map((category) {
                               final selected = _category == category;
                               return ChoiceChip(
-                                label: Text(category),
+                                label: Text(strings.category(category)),
                                 selected: selected,
-                                selectedColor: isDark
-                                    ? const Color(0xFF72A67E)
-                                    : const Color(0xFF1E5631),
-                                backgroundColor: isDark
-                                    ? const Color(0xFF303830)
-                                    : const Color(0xFFEAF3EC),
+                                selectedColor: colors.primary,
+                                backgroundColor: colors.surfaceContainerHighest,
                                 labelStyle: TextStyle(
                                   color: selected
-                                      ? (isDark
-                                            ? const Color(0xFF102318)
-                                            : Colors.white)
-                                      : Theme.of(context).colorScheme.onSurface,
+                                      ? Colors.white
+                                      : colors.onSurface,
                                   fontWeight: FontWeight.w700,
                                 ),
                                 side: BorderSide.none,
@@ -191,14 +196,21 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                             Padding(
                               padding: const EdgeInsets.only(top: 8),
                               child: Text(
-                                'Please choose a category',
+                                strings.text('form.categoryRequired'),
                                 style: TextStyle(
-                                  color: const Color(0xFFE86A17),
+                                  color: colors.secondary,
                                   fontSize: 12,
                                 ),
                               ),
                             ),
                           const SizedBox(height: 16),
+                          Text(
+                            strings.text('form.date'),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
                           InkWell(
                             onTap: _pickDate,
                             borderRadius: BorderRadius.circular(12),
@@ -208,23 +220,27 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                                 vertical: 16,
                               ),
                               decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.surface,
+                                color: colors.surface,
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                  color: Theme.of(context).colorScheme.outline,
+                                  color: colors.outlineVariant,
                                 ),
                               ),
                               child: Row(
                                 children: [
                                   Icon(
                                     Icons.calendar_today_outlined,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .primary,
+                                    color: colors.primary,
                                   ),
                                   const SizedBox(width: 12),
                                   Text(
-                                    DateFormat.yMMMd().format(_date),
+                                    DateFormat.yMMMd(
+                                      context
+                                          .read<ExpenseProvider>()
+                                          .language
+                                          .locale
+                                          .toString(),
+                                    ).format(_date),
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -243,9 +259,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                   FilledButton(
                     style: FilledButton.styleFrom(
                       backgroundColor: const Color(0xFFE86A17),
-                      foregroundColor: Theme.of(context)
-                          .colorScheme
-                          .onSecondary,
+                      foregroundColor: Colors.white,
                       minimumSize: const Size.fromHeight(54),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -253,7 +267,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                     ),
                     onPressed: _save,
                     child: Text(
-                      isEditing ? 'Update Expense' : 'Save Expense',
+                      strings.text(
+                        isEditing ? 'form.update' : 'form.save',
+                      ),
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,

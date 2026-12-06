@@ -3,20 +3,13 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/expense_provider.dart';
+import '../utils/app_strings.dart';
+import '../widgets/category_pie_chart.dart';
 import 'add_expense_screen.dart';
 import 'budget_screen.dart';
 import 'expense_list_screen.dart';
+import 'profile_screen.dart';
 import 'summary_screen.dart';
-import '../widgets/category_pie_chart.dart';
-
-String getGreeting([DateTime? now]) {
-  final time = now ?? DateTime.now();
-  final hour = time.hour;
-
-  if (hour >= 5 && hour < 12) return 'Good morning';
-  if (hour >= 12 && hour < 17) return 'Good afternoon';
-  return 'Good evening';
-}
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -24,9 +17,14 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ExpenseProvider>();
-    final money = NumberFormat.currency(symbol: '₱', decimalDigits: 2);
+    final strings = AppStrings(provider.language);
+    final money = NumberFormat.currency(
+      locale: provider.language.locale.toString(),
+      symbol: '₱',
+      decimalDigits: 2,
+    );
     final isWide = MediaQuery.sizeOf(context).width >= 900;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = Theme.of(context).colorScheme;
     final budget = provider.budget > 0 ? provider.budget : 15000.0;
     final spent = provider.monthlyTotal;
     final remaining = budget - spent;
@@ -44,9 +42,8 @@ class HomeScreen extends StatelessWidget {
         children: [
           Text(
             getGreeting(),
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(color: colors.onSurfaceVariant),
           ),
           const SizedBox(height: 4),
           Text(
@@ -61,6 +58,14 @@ class HomeScreen extends StatelessWidget {
             budget: budget,
             progress: progress,
             money: money,
+            strings: strings,
+          ),
+          const SizedBox(height: 16),
+          CategoryPieChart(
+            title: 'Spending breakdown',
+            categoryTotals: provider.categoryTotals,
+            hasExpenses: provider.currentMonthExpenses.isNotEmpty,
+            language: provider.language,
           ),
           const SizedBox(height: 16),
           Wrap(
@@ -69,47 +74,45 @@ class HomeScreen extends StatelessWidget {
             children: [
               _QuickAction(
                 icon: Icons.add,
-                label: 'Add Expense',
+                label: strings.text('action.addExpense'),
                 filled: true,
                 onTap: () => _open(context, const AddExpenseScreen()),
               ),
               _QuickAction(
                 icon: Icons.account_balance_wallet_outlined,
-                label: 'Set Budget',
+                label: strings.text('action.setBudget'),
                 onTap: () => _open(context, const BudgetScreen()),
               ),
               _QuickAction(
                 icon: Icons.pie_chart_outline,
-                label: 'Summary',
+                label: strings.text('action.categorySummary'),
                 onTap: () => _open(context, const SummaryScreen()),
               ),
             ],
-          ),
-          const SizedBox(height: 16),
-          CategoryPieChart(
-            categoryTotals: provider.categoryTotals,
-            isLoading: provider.isLoading,
           ),
           const SizedBox(height: 24),
           Row(
             children: [
               Text(
-                'Recent expenses',
+                strings.text('home.recent'),
                 style: Theme.of(context).textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.w800),
               ),
               const Spacer(),
               TextButton(
                 onPressed: () => _open(context, const ExpenseListScreen()),
-                child: const Text(
-                  'View all',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                child: Text(
+                  strings.text('home.viewAll'),
+                  style: TextStyle(
+                    color: colors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          ..._recentExpenses(context, provider, money),
+          ..._recentExpenses(provider, money, colors, strings),
         ],
       ),
     );
@@ -136,23 +139,23 @@ class HomeScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Monthly snapshot',
-                                style: TextStyle(
+                                strings.text('home.monthlySnapshot'),
+                                style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
                               const SizedBox(height: 18),
                               _SnapshotLine(
-                                label: 'Budget',
+                                label: strings.text('home.monthlyBudget'),
                                 value: money.format(budget),
                               ),
                               _SnapshotLine(
-                                label: 'Spent',
+                                label: strings.text('home.spent'),
                                 value: money.format(spent),
                               ),
                               _SnapshotLine(
-                                label: 'Remaining',
+                                label: strings.text('home.remaining'),
                                 value: money.format(remaining),
                               ),
                               const SizedBox(height: 12),
@@ -161,12 +164,9 @@ class HomeScreen extends StatelessWidget {
                                 child: LinearProgressIndicator(
                                   value: progress,
                                   minHeight: 9,
-                                  color: isDark
-                                      ? const Color(0xFF72A67E)
-                                      : const Color(0xFF1E5631),
-                                  backgroundColor: isDark
-                                      ? const Color(0xFF303830)
-                                      : const Color(0xFFEAF3EC),
+                                  color: colors.primary,
+                                  backgroundColor:
+                                      colors.surfaceContainerHighest,
                                 ),
                               ),
                             ],
@@ -187,29 +187,22 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(
           'PeraWise',
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.primary,
-            fontWeight: FontWeight.w900,
-          ),
+          style: TextStyle(color: colors.primary, fontWeight: FontWeight.w900),
         ),
         actions: [
           IconButton(
-            onPressed: () => _open(context, const SummaryScreen()),
-            icon: const Icon(Icons.notifications_none),
+            tooltip: strings.text(
+              provider.isDarkMode ? 'profile.lightMode' : 'profile.darkMode',
+            ),
+            onPressed: () => _toggleDarkMode(context, !provider.isDarkMode),
+            icon: Icon(
+              provider.isDarkMode ? Icons.light_mode : Icons.dark_mode,
+            ),
           ),
-          PopupMenuButton<ThemeMode>(
-            tooltip: 'Theme',
-            icon: const Icon(Icons.brightness_6_outlined),
-            onSelected: (mode) =>
-                context.read<ExpenseProvider>().setThemeMode(mode),
-            itemBuilder: (context) => const [
-              PopupMenuItem(value: ThemeMode.light, child: Text('Light')),
-              PopupMenuItem(value: ThemeMode.dark, child: Text('Dark')),
-              PopupMenuItem(
-                value: ThemeMode.system,
-                child: Text('System default'),
-              ),
-            ],
+          IconButton(
+            tooltip: strings.text('profile.logout'),
+            onPressed: () => ProfileScreen.confirmLogout(context),
+            icon: const Icon(Icons.logout),
           ),
         ],
       ),
@@ -217,7 +210,7 @@ class HomeScreen extends StatelessWidget {
       floatingActionButton: FloatingActionButton(
         onPressed: () => _open(context, const AddExpenseScreen()),
         backgroundColor: const Color(0xFFE86A17),
-        foregroundColor: Theme.of(context).colorScheme.onSecondary,
+        foregroundColor: Colors.white,
         shape: const CircleBorder(),
         child: const Icon(Icons.add),
       ),
@@ -230,45 +223,51 @@ class HomeScreen extends StatelessWidget {
     Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
   }
 
+  static Future<void> _toggleDarkMode(BuildContext context, bool value) async {
+    try {
+      await context.read<ExpenseProvider>().setDarkMode(value);
+    } catch (error) {
+      if (!context.mounted) return;
+      final strings = AppStrings(context.read<ExpenseProvider>().language);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(strings.text('profile.darkError', {'error': '$error'})),
+        ),
+      );
+    }
+  }
+
   static List<Widget> _recentExpenses(
-    BuildContext context,
     ExpenseProvider provider,
     NumberFormat money,
+    ColorScheme colors,
+    AppStrings strings,
   ) {
-    final data = provider.monthlyExpenses;
-
-    return data.take(6).map((expense) {
+    return provider.allExpenses.take(6).map((expense) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Card(
           child: ListTile(
             leading: CircleAvatar(
-              backgroundColor: Theme.of(context).brightness == Brightness.dark
-                  ? const Color(0xFF2A3B2D)
-                  : const Color(0xFFEAF3EC),
-              foregroundColor: Theme.of(context).brightness == Brightness.dark
-                  ? const Color(0xFF72A67E)
-                  : const Color(0xFF1E5631),
+              backgroundColor: colors.surfaceContainerHighest,
+              foregroundColor: colors.primary,
               child: Icon(_categoryIcon(expense.category), size: 20),
             ),
             title: Text(
-              expense.note.isEmpty ? expense.category : expense.note,
+              expense.note.isEmpty
+                  ? strings.category(expense.category)
+                  : expense.note,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             subtitle: Text(
-              '${expense.category} • ${DateFormat.MMMd().format(expense.date)}',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+              '${strings.category(expense.category)} • ${DateFormat.MMMd(provider.language.locale.toString()).format(expense.date)}',
+              style: TextStyle(color: colors.onSurfaceVariant),
             ),
             trailing: Text(
               money.format(expense.amount),
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
+              style: const TextStyle(fontWeight: FontWeight.w800),
             ),
           ),
         ),
@@ -284,6 +283,7 @@ class _BudgetHero extends StatelessWidget {
     required this.budget,
     required this.progress,
     required this.money,
+    required this.strings,
   });
 
   final double spent;
@@ -291,15 +291,16 @@ class _BudgetHero extends StatelessWidget {
   final double budget;
   final double progress;
   final NumberFormat money;
+  final AppStrings strings;
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final warning = spent >= budget;
     final near = spent >= budget * 0.8;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Card(
-      color: isDark ? const Color(0xFF1B4A2B) : const Color(0xFF1E5631),
+      color: colors.primary,
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -309,10 +310,8 @@ class _BudgetHero extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'Monthly budget',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSecondary,
-                    ),
+                    strings.text('home.monthlyBudget'),
+                    style: const TextStyle(color: Color(0xFFEAF3EC)),
                   ),
                 ),
                 if (near)
@@ -328,9 +327,11 @@ class _BudgetHero extends StatelessWidget {
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      warning ? 'Over budget' : 'Near limit',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSecondary,
+                      warning
+                          ? strings.text('home.overBudget')
+                          : strings.text('home.nearLimit'),
+                      style: const TextStyle(
+                        color: Colors.white,
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
                       ),
@@ -341,17 +342,15 @@ class _BudgetHero extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               money.format(remaining),
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSecondary,
+              style: const TextStyle(
+                color: Colors.white,
                 fontSize: 34,
                 fontWeight: FontWeight.w900,
               ),
             ),
             Text(
-              'remaining this month',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSecondary,
-              ),
+              strings.text('home.remainingMonth'),
+              style: const TextStyle(color: Color(0xFFEAF3EC)),
             ),
             const SizedBox(height: 18),
             ClipRRect(
@@ -359,14 +358,8 @@ class _BudgetHero extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: progress,
                 minHeight: 9,
-                color: warning
-                    ? const Color(0xFFE86A17)
-                    : (isDark
-                          ? const Color(0xFF72A67E)
-                          : const Color(0xFFBBD8C2)),
-                backgroundColor: isDark
-                    ? const Color(0xFF303830)
-                    : const Color(0xFF4D7959),
+                color: warning ? const Color(0xFFE86A17) : Colors.white,
+                backgroundColor: Colors.white.withValues(alpha: 0.25),
               ),
             ),
             const SizedBox(height: 8),
@@ -374,16 +367,12 @@ class _BudgetHero extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Spent ${money.format(spent)}',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSecondary,
-                  ),
+                  '${strings.text('home.spent')} ${money.format(spent)}',
+                  style: const TextStyle(color: Colors.white),
                 ),
                 Text(
-                  'of ${money.format(budget)}',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSecondary,
-                  ),
+                  '${strings.text('home.of')} ${money.format(budget)}',
+                  style: const TextStyle(color: Color(0xFFEAF3EC)),
                 ),
               ],
             ),
@@ -422,7 +411,7 @@ class _QuickAction extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           border: filled
               ? null
-              : Border.all(color: Theme.of(context).colorScheme.outline),
+              : Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -431,7 +420,7 @@ class _QuickAction extends StatelessWidget {
               icon,
               size: 18,
               color: filled
-                  ? Theme.of(context).colorScheme.onSecondary
+                  ? Colors.white
                   : Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(width: 8),
@@ -439,7 +428,7 @@ class _QuickAction extends StatelessWidget {
               label,
               style: TextStyle(
                 color: filled
-                    ? Theme.of(context).colorScheme.onSecondary
+                    ? Colors.white
                     : Theme.of(context).colorScheme.onSurface,
                 fontWeight: FontWeight.w700,
               ),
@@ -482,20 +471,22 @@ class _DesktopSidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final provider = context.watch<ExpenseProvider>();
+    final colors = Theme.of(context).colorScheme;
+    final strings = AppStrings(provider.language);
     return Container(
       width: 220,
-      color: isDark ? const Color(0xFF171917) : const Color(0xFFF3EEE6),
+      color: colors.surface,
       padding: const EdgeInsets.fromLTRB(18, 30, 18, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(left: 10),
+          Padding(
+            padding: const EdgeInsets.only(left: 10),
             child: Text(
               'PeraWise',
               style: TextStyle(
-                color: Color(0xFF1E5631),
+                color: colors.primary,
                 fontSize: 22,
                 fontWeight: FontWeight.w900,
               ),
@@ -504,13 +495,13 @@ class _DesktopSidebar extends StatelessWidget {
           const SizedBox(height: 32),
           _SidebarItem(
             icon: Icons.home_outlined,
-            label: 'Overview',
+            label: strings.text('nav.overview'),
             selected: true,
             onTap: () => Navigator.popUntil(context, (route) => route.isFirst),
           ),
           _SidebarItem(
             icon: Icons.receipt_long_outlined,
-            label: 'Expenses',
+            label: strings.text('nav.expenses'),
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const ExpenseListScreen()),
@@ -518,7 +509,7 @@ class _DesktopSidebar extends StatelessWidget {
           ),
           _SidebarItem(
             icon: Icons.account_balance_wallet_outlined,
-            label: 'Budget',
+            label: strings.text('nav.budget'),
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const BudgetScreen()),
@@ -526,10 +517,31 @@ class _DesktopSidebar extends StatelessWidget {
           ),
           _SidebarItem(
             icon: Icons.pie_chart_outline,
-            label: 'Categories',
+            label: strings.text('nav.categories'),
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const SummaryScreen()),
+            ),
+          ),
+          _SidebarItem(
+            icon: Icons.person_outline,
+            label: strings.text('nav.profile'),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ProfileScreen()),
+            ),
+          ),
+          const Spacer(),
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+            leading: Icon(
+              provider.isDarkMode ? Icons.dark_mode : Icons.light_mode,
+              color: colors.primary,
+            ),
+            title: Text(strings.text('profile.darkMode')),
+            trailing: Switch(
+              value: provider.isDarkMode,
+              onChanged: (value) => HomeScreen._toggleDarkMode(context, value),
             ),
           ),
         ],
@@ -553,7 +565,7 @@ class _SidebarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: InkWell(
@@ -564,7 +576,7 @@ class _SidebarItem extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           decoration: BoxDecoration(
             color: selected
-                ? (isDark ? const Color(0xFF2A3B2D) : const Color(0xFFEAF3EC))
+                ? colors.surfaceContainerHighest
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
           ),
@@ -573,21 +585,13 @@ class _SidebarItem extends StatelessWidget {
               Icon(
                 icon,
                 size: 20,
-                color: selected
-                    ? (isDark
-                          ? const Color(0xFF72A67E)
-                          : const Color(0xFF1E5631))
-                    : Theme.of(context).colorScheme.onSurfaceVariant,
+                color: selected ? colors.primary : colors.onSurfaceVariant,
               ),
               const SizedBox(width: 12),
               Text(
                 label,
                 style: TextStyle(
-                  color: selected
-                      ? (isDark
-                            ? const Color(0xFF72A67E)
-                            : const Color(0xFF1E5631))
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                  color: selected ? colors.primary : colors.onSurfaceVariant,
                   fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                 ),
               ),
@@ -604,62 +608,74 @@ class _MobileNavigation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = Theme.of(context).colorScheme;
+    final strings = AppStrings(context.watch<ExpenseProvider>().language);
     return BottomAppBar(
       height: 72,
-      color: Theme.of(context).colorScheme.surface,
+      color: Theme.of(context).brightness == Brightness.dark
+          ? colors.surface
+          : const Color(0xFFFAF7F2),
       shape: const CircularNotchedRectangle(),
       notchMargin: 8,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           IconButton(
-            tooltip: 'Home',
+            tooltip: strings.text('nav.home'),
             onPressed: () =>
                 Navigator.popUntil(context, (route) => route.isFirst),
-            icon: Icon(
-              Icons.home,
-              color: isDark ? const Color(0xFF72A67E) : const Color(0xFF1E5631),
-            ),
+            icon: Icon(Icons.home, color: colors.primary),
           ),
           IconButton(
-            tooltip: 'Expenses',
+            tooltip: strings.text('nav.expenses'),
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const ExpenseListScreen()),
             ),
             icon: Icon(
               Icons.receipt_long_outlined,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              color: colors.onSurfaceVariant,
             ),
           ),
           const SizedBox(width: 48),
           IconButton(
-            tooltip: 'Budget',
+            tooltip: strings.text('nav.budget'),
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const BudgetScreen()),
             ),
             icon: Icon(
               Icons.account_balance_wallet_outlined,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              color: colors.onSurfaceVariant,
             ),
           ),
           IconButton(
-            tooltip: 'Summary',
+            tooltip: strings.text('nav.summary'),
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const SummaryScreen()),
             ),
-            icon: Icon(
-              Icons.pie_chart_outline,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            icon: Icon(Icons.pie_chart_outline, color: colors.onSurfaceVariant),
+          ),
+          IconButton(
+            tooltip: strings.text('nav.profile'),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ProfileScreen()),
             ),
+            icon: Icon(Icons.person_outline, color: colors.onSurfaceVariant),
           ),
         ],
       ),
     );
   }
+}
+
+String getGreeting([DateTime? dateTime]) {
+  final hour = (dateTime ?? DateTime.now()).hour;
+  if (hour >= 5 && hour < 12) return 'Good morning';
+  if (hour >= 12 && hour < 17) return 'Good afternoon';
+  return 'Good evening';
 }
 
 IconData _categoryIcon(String category) {
